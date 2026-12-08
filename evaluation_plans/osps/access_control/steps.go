@@ -63,7 +63,7 @@ func BranchProtectionRestrictsPushes(payload data.Payload) (result gemara.Result
 		message = "Branch rule requires approving reviews"
 		confidence = gemara.High
 	// A pull_request rule blocks direct pushes even with zero required
-	// approvals; the approval count is a review question for OSPS-QA-07.01.
+	// approvals; the approval count is checked by the separate code-review control.
 	case isTrue(metadata.DefaultBranchRequiresPullRequest()):
 		result = gemara.Passed
 		message = "Branch rule requires a pull request before merging"
