@@ -17,10 +17,12 @@ type executedCheck struct {
 // checkCoverage is the outcome of comparing executed checks to the required
 // ones. missing checks are definitely not covered. uncertain checks belong to a
 // workflow that could not be inspected, so a gate there cannot be ruled out.
+// incompleteEvidence prevents a pass, but does not invalidate a visible miss.
 type checkCoverage struct {
-	missing   []string
-	uncertain []string
-	gates     []string
+	incompleteEvidence string
+	missing            []string
+	uncertain          []string
+	gates              []string
 }
 
 // executedStatusChecks returns the check runs on the default branch's last
@@ -32,6 +34,11 @@ type checkCoverage struct {
 func executedStatusChecks(payload data.Payload) []executedCheck {
 	var statusChecks []executedCheck
 	for _, check := range payload.Repository.DefaultBranchRef.Target.Commit.AssociatedPullRequests.Nodes {
+		// Compatibility with the previous nullable-parent behavior, not proof
+		// that a null rollup contains no checks.
+		if check.StatusCheckRollup == nil {
+			continue
+		}
 		for _, run := range check.StatusCheckRollup.Commit.CheckSuites.Nodes {
 			for _, checkRun := range run.CheckRuns.Nodes {
 				switch checkRun.Conclusion {
@@ -64,7 +71,7 @@ func uncoveredChecks(payload data.Payload, required []string) checkCoverage {
 		}
 	}
 
-	var coverage checkCoverage
+	coverage := checkCoverage{incompleteEvidence: checkEvidenceDiagnostic(payload)}
 	if len(unmatched) == 0 {
 		return coverage
 	}
@@ -122,7 +129,7 @@ func loadGateWorkflows(payload data.Payload, unmatched []executedCheck) (map[str
 		if !needed[path] || file.Truncated {
 			continue
 		}
-		workflow, err := actionlint.Parse([]byte(file.Content))
+		workflow, err := data.ParseWorkflow([]byte(file.Content))
 		if err != nil || workflow == nil {
 			continue
 		}
@@ -235,19 +242,37 @@ func jobProducesCheck(job *actionlint.Job, checkName string) bool {
 }
 
 // failsOnNeeds reports whether the job can go red because of its dependencies:
-// it must not ignore errors, and a step must read the `needs` context. A step
-// that reads `needs` only in its condition still passes the check, so this is
-// a heuristic that rejects the clear cases such as a gate that only echoes.
+// it must not ignore errors, and a step must read the `needs` context, either
+// directly or through an `env` value of the step or the job. A step that reads
+// `needs` only in its condition still passes the check, so this is a heuristic
+// that rejects the clear cases such as a gate that only echoes.
 func failsOnNeeds(job *actionlint.Job) bool {
 	if job.ContinueOnError != nil && (job.ContinueOnError.Expression != nil || job.ContinueOnError.Value) {
 		return false
 	}
 	reads := func(s *actionlint.String) bool { return s != nil && strings.Contains(s.Value, "needs") }
+	readsEnv := func(env *actionlint.Env) bool {
+		if env == nil {
+			return false
+		}
+		if reads(env.Expression) {
+			return true
+		}
+		for _, v := range env.Vars {
+			if v != nil && reads(v.Value) {
+				return true
+			}
+		}
+		return false
+	}
+	if readsEnv(job.Env) {
+		return true
+	}
 	for _, step := range job.Steps {
 		if step == nil {
 			continue
 		}
-		if reads(step.If) {
+		if reads(step.If) || readsEnv(step.Env) {
 			return true
 		}
 		switch exec := step.Exec.(type) {

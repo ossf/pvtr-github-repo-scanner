@@ -15,6 +15,7 @@ type RepositoryMetadata interface {
 	OrganizationBlogURL() *string
 	IsDefaultBranchProtected() *bool
 	DefaultBranchRequiresPRReviews() *bool
+	DefaultBranchRequiresPullRequest() *bool
 	IsDefaultBranchProtectedFromDeletion() *bool
 	HasBranchRules() bool
 	RequiredStatusCheckContexts() []string
@@ -83,9 +84,27 @@ func (r *GitHubRepositoryMetadata) DefaultBranchRequiresPRReviews() *bool {
 	return &requiresReviews
 }
 
+// DefaultBranchRequiresPullRequest reports whether a ruleset on the default
+// branch carries a pull_request rule. Such a rule rejects direct pushes
+// whatever its required approval count, so it restricts pushes even when
+// DefaultBranchRequiresPRReviews is false. It returns nil when the rulesets
+// were not observed.
+func (r *GitHubRepositoryMetadata) DefaultBranchRequiresPullRequest() *bool {
+	if r.defaultBranchRules == nil {
+		return nil
+	}
+	requiresPullRequest := false
+	for _, rule := range r.defaultBranchRules.PullRequest {
+		if rule != nil {
+			requiresPullRequest = true
+			break
+		}
+	}
+	return &requiresPullRequest
+}
+
 // HasBranchRules reports whether any ruleset at all applies to the default
-// branch, which determines whether rulesets or branch protection are treated as
-// the authoritative source for status check requirements.
+// branch. RulesetsObserved distinguishes an empty result from a failed lookup.
 func (r *GitHubRepositoryMetadata) HasBranchRules() bool {
 	if r.defaultBranchRules == nil {
 		return false

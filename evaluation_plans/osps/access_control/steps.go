@@ -62,6 +62,12 @@ func BranchProtectionRestrictsPushes(payload data.Payload) (result gemara.Result
 		result = gemara.Passed
 		message = "Branch rule requires approving reviews"
 		confidence = gemara.High
+	// A pull_request rule blocks direct pushes even with zero required
+	// approvals; the approval count is checked by the separate code-review control.
+	case isTrue(metadata.DefaultBranchRequiresPullRequest()):
+		result = gemara.Passed
+		message = "Branch rule requires a pull request before merging"
+		confidence = gemara.High
 	// The branch `protected` flag is readable by any token, and false means no
 	// classic branch protection and no rulesets exist — a trustworthy negative
 	// even without admin. It has to precede the RulesetsObserved case below:
@@ -186,7 +192,7 @@ func evaluateWorkflowPermissionsFromFiles(files []data.WorkflowFile) (gemara.Res
 			unscoped = append(unscoped, file.Path)
 			continue
 		}
-		workflow, parseErr := actionlint.Parse([]byte(file.Content))
+		workflow, parseErr := data.ParseWorkflow([]byte(file.Content))
 		if parseErr != nil || workflow == nil {
 			unscoped = append(unscoped, file.Path)
 			continue
@@ -350,7 +356,7 @@ func workflowJobPermissionsEvidence(payload data.Payload, workflows []data.Workf
 		if file.Truncated {
 			return "", nil, fmt.Errorf("workflow %s is truncated", file.Path)
 		}
-		workflow, parseErr := actionlint.Parse([]byte(file.Content))
+		workflow, parseErr := data.ParseWorkflow([]byte(file.Content))
 		if parseErr != nil || workflow == nil {
 			return "", nil, fmt.Errorf("workflow %s could not be parsed", file.Path)
 		}
@@ -436,7 +442,7 @@ func evaluateWorkflowJobPermissions(workflows []data.WorkflowFile) (gemara.Resul
 			continue
 		}
 
-		workflow, parseErr := actionlint.Parse([]byte(file.Content))
+		workflow, parseErr := data.ParseWorkflow([]byte(file.Content))
 		if parseErr != nil || workflow == nil {
 			uninspected = append(uninspected, fmt.Sprintf("%s (could not be parsed)", file.Path))
 			continue

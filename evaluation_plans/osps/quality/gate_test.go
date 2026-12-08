@@ -1,6 +1,8 @@
 package quality
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -23,10 +25,15 @@ func graphqlWithWorkflowRuns(t *testing.T, runs ...gateRun) *data.GraphqlRepoDat
 	graphql := &data.GraphqlRepoData{}
 	prNodes := &graphql.Repository.DefaultBranchRef.Target.Commit.AssociatedPullRequests.Nodes
 	grow(t, prNodes)
+	if err := json.Unmarshal([]byte(`{"StatusCheckRollup":{}}`), &(*prNodes)[0]); err != nil {
+		t.Fatal(err)
+	}
+	setCheckPageInfo(t, &(*prNodes)[0].StatusCheckRollup.Commit.CheckSuites, `{"hasNextPage":false}`)
 	suiteNodes := &(*prNodes)[0].StatusCheckRollup.Commit.CheckSuites.Nodes
 	for i, run := range runs {
 		grow(t, suiteNodes)
 		suite := &(*suiteNodes)[i]
+		setCheckPageInfo(t, &suite.CheckRuns, `{"hasNextPage":false}`)
 		suite.WorkflowRun.File.Path = run.workflow
 		grow(t, &suite.CheckRuns.Nodes)
 		suite.CheckRuns.Nodes[0].Name = run.name
@@ -89,7 +96,7 @@ func gatePayload(t *testing.T, runs []gateRun, required []string, files ...data.
 	return data.NewPayloadWithWorkflowCache(base, files)
 }
 
-func Test_StatusChecksAreRequiredByRulesets_GateJob(t *testing.T) {
+func Test_StatusChecksAreRequired_RulesetGateJob(t *testing.T) {
 	covered := []gateRun{
 		{"lint", gateWorkflowPath},
 		{"unit", gateWorkflowPath},
@@ -142,7 +149,7 @@ func Test_StatusChecksAreRequiredByRulesets_GateJob(t *testing.T) {
 			required:   []string{"gate"},
 			files:      []data.WorkflowFile{workflowFile(gateWorkflowPath, gateWorkflow("always()"))},
 			wantResult: gemara.Failed,
-			wantMsg:    "all should be: docs ",
+			wantMsg:    "all should be: docs",
 		},
 		{
 			name:       "a matrix job is covered through its expanded check name",
@@ -168,7 +175,7 @@ func Test_StatusChecksAreRequiredByRulesets_GateJob(t *testing.T) {
 			required:   []string{"gate"},
 			files:      []data.WorkflowFile{workflowFile(gateWorkflowPath, gateWorkflow("always()"))},
 			wantResult: gemara.Failed,
-			wantMsg:    "all should be: DCO ",
+			wantMsg:    "all should be: DCO",
 		},
 		{
 			name:       "a gate that is not required covers nothing",
@@ -205,7 +212,7 @@ func Test_StatusChecksAreRequiredByRulesets_GateJob(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			payload := gatePayload(t, tt.runs, tt.required, tt.files...)
-			result, message, confidence := StatusChecksAreRequiredByRulesets(payload)
+			result, message, confidence := StatusChecksAreRequired(payload)
 			if result != tt.wantResult {
 				t.Errorf("result = %v, want %v (message %q)", result, tt.wantResult, message)
 			}
@@ -219,14 +226,14 @@ func Test_StatusChecksAreRequiredByRulesets_GateJob(t *testing.T) {
 	}
 }
 
-func Test_StatusChecksAreRequiredByBranchProtection_GateJob(t *testing.T) {
+func Test_StatusChecksAreRequired_ClassicGateJob(t *testing.T) {
 	runs := []gateRun{{"lint", gateWorkflowPath}, {"gate", gateWorkflowPath}}
 	graphql := graphqlWithWorkflowRuns(t, runs...)
 	graphql.Repository.DefaultBranchRef.BranchProtectionRule.RequiredStatusCheckContexts = []string{"gate"}
 	payload := data.NewPayloadWithWorkflowCache(data.Payload{GraphqlRepoData: graphql},
 		[]data.WorkflowFile{workflowFile(gateWorkflowPath, gateWorkflow("always()"))})
 
-	result, message, _ := StatusChecksAreRequiredByBranchProtection(payload)
+	result, message, _ := StatusChecksAreRequired(payload)
 	if result != gemara.Passed {
 		t.Fatalf("result = %v, want Passed (message %q)", result, message)
 	}
@@ -251,7 +258,7 @@ jobs:
 		[]gateRun{{"call / inner", gateWorkflowPath}, {"gate", gateWorkflowPath}},
 		[]string{"gate"},
 		workflowFile(gateWorkflowPath, caller))
-	result, message, _ := StatusChecksAreRequiredByRulesets(payload)
+	result, message, _ := StatusChecksAreRequired(payload)
 	if result != gemara.Passed {
 		t.Errorf("result = %v, want Passed (message %q)", result, message)
 	}
@@ -293,6 +300,26 @@ jobs:
 			gate: "    runs-on: ubuntu-latest\n    steps:\n      - uses: re-actors/alls-green@release/v1\n        with:\n          jobs: ${{ toJSON(needs) }}\n",
 			want: gemara.Passed,
 		},
+		{
+			name: "a gate whose step reads needs through env counts",
+			gate: "    runs-on: ubuntu-latest\n    steps:\n      - env:\n          LINT_RESULT: ${{ needs.lint.result }}\n        run: test \"$LINT_RESULT\" = success\n",
+			want: gemara.Passed,
+		},
+		{
+			name: "a gate whose job env reads needs counts",
+			gate: "    runs-on: ubuntu-latest\n    env:\n      RESULTS: ${{ toJSON(needs.*.result) }}\n    steps:\n      - run: echo \"$RESULTS\" | grep -qv failure\n",
+			want: gemara.Passed,
+		},
+		{
+			name: "a gate whose step env is a needs expression counts",
+			gate: "    runs-on: ubuntu-latest\n    steps:\n      - env: ${{ fromJSON(needs.lint.outputs.env) }}\n        run: test \"$LINT_RESULT\" = success\n",
+			want: gemara.Passed,
+		},
+		{
+			name: "a gate whose env does not read needs cannot fail",
+			gate: "    runs-on: ubuntu-latest\n    env:\n      MODE: strict\n    steps:\n      - env:\n          LEVEL: high\n        run: echo \"$MODE $LEVEL\"\n",
+			want: gemara.Failed,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -300,10 +327,109 @@ jobs:
 				[]gateRun{{"lint", gateWorkflowPath}, {"gate", gateWorkflowPath}},
 				[]string{"gate"},
 				workflowFile(gateWorkflowPath, header+tt.gate))
-			result, message, _ := StatusChecksAreRequiredByRulesets(payload)
+			result, message, _ := StatusChecksAreRequired(payload)
 			if result != tt.want {
 				t.Errorf("result = %v, want %v (message %q)", result, tt.want, message)
 			}
 		})
+	}
+}
+
+// Complete gate coverage is not evidence that the observed inventory is complete.
+// Exercise the coverage helper directly as well as both registered QA-03.01 paths.
+func TestGateCheckEvidenceCompleteness(t *testing.T) {
+	const complete = `{"hasNextPage":false}`
+	const truncated = `{"hasNextPage":true}`
+	for _, tc := range []struct {
+		name, pageInfo string
+		oneSuite       bool
+		incomplete     bool
+		visibleMiss    bool
+		noRules        bool
+	}{
+		{"25 complete suites", complete, false, false, false, false},
+		{"25 complete runs", complete, true, false, false, false},
+		{"truncated suites with gate", truncated, false, true, false, false},
+		{"truncated runs with gate", truncated, true, true, false, false},
+		{"missing suite metadata with gate", "", false, true, false, false},
+		{"null suite metadata with gate", "null", false, true, false, false},
+		{"missing run metadata with gate", "", true, true, false, false},
+		{"null run metadata with gate", "null", true, true, false, false},
+		{"incomplete evidence with visible miss", truncated, true, true, true, false},
+		{"incomplete evidence without rulesets", truncated, true, true, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runs := []gateRun{{"lint", gateWorkflowPath}, {"unit", gateWorkflowPath}, {"gate", gateWorkflowPath}}
+			for i := 0; len(runs) < 25; i++ {
+				runs = append(runs, gateRun{fmt.Sprintf("Integration Tests (%d)", i), gateWorkflowPath})
+			}
+			if tc.visibleMiss {
+				runs[0] = gateRun{"docs", gateWorkflowPath}
+			}
+			p := gatePayload(t, runs, []string{"gate"}, workflowFile(gateWorkflowPath, gateWorkflow("always()")))
+			p.Repository.DefaultBranchRef.BranchProtectionRule.RequiredStatusCheckContexts = []string{"gate"}
+			if tc.noRules {
+				p.RepositoryMetadata = &fakeRulesetMetadata{hasRules: false}
+			}
+			suites := &p.Repository.DefaultBranchRef.Target.Commit.AssociatedPullRequests.Nodes[0].StatusCheckRollup.Commit.CheckSuites
+			if tc.oneSuite {
+				allRuns := suites.Nodes[0].CheckRuns.Nodes[:0]
+				for _, suite := range suites.Nodes {
+					allRuns = append(allRuns, suite.CheckRuns.Nodes...)
+				}
+				suites.Nodes = suites.Nodes[:1]
+				suites.Nodes[0].CheckRuns.Nodes = allRuns
+				suites.Nodes[0].CheckRuns.PageInfo.HasNextPage = nil
+				setCheckPageInfo(t, &suites.Nodes[0].CheckRuns, tc.pageInfo)
+			} else {
+				suites.PageInfo.HasNextPage = nil
+				setCheckPageInfo(t, suites, tc.pageInfo)
+			}
+			want := gemara.Passed
+			if tc.incomplete {
+				want = gemara.NeedsReview
+			}
+			if tc.visibleMiss {
+				want = gemara.Failed
+			}
+			check := func(result gemara.Result, message string, confidence gemara.ConfidenceLevel) {
+				t.Helper()
+				if result != want {
+					t.Errorf("got %s (%s); want %s", result, message, want)
+				}
+				if want == gemara.NeedsReview && (confidence != gemara.Low || !strings.Contains(message, "manual review required")) {
+					t.Errorf("incomplete evidence needs a concrete review diagnostic: %s/%s %q", result, confidence, message)
+				}
+			}
+			coverage := uncoveredChecks(p, []string{"gate"})
+			check(requiredChecksResult(coverage, "complete evidence covered by gate"))
+			check(StatusChecksAreRequired(p))
+			if !tc.incomplete && !tc.noRules {
+				if len(coverage.gates) != 1 || coverage.gates[0] != "gate" {
+					t.Fatalf("complete evidence lost gate coverage: %+v", coverage)
+				}
+				checks := executedStatusChecks(p)
+				if len(checks) != 25 || checks[0].workflow != gateWorkflowPath {
+					t.Fatalf("lost check inventory or workflow metadata: %+v", checks)
+				}
+			}
+		})
+	}
+}
+
+func TestGateNullRollupCompatibility(t *testing.T) {
+	p := gatePayload(t, nil, nil)
+	p.Repository.DefaultBranchRef.Target.Commit.AssociatedPullRequests.Nodes[0].StatusCheckRollup = nil
+	if checks := executedStatusChecks(p); len(checks) != 0 {
+		t.Fatalf("legacy null rollup returned checks: %+v", checks)
+	}
+	for _, step := range []func(data.Payload) (gemara.Result, string, gemara.ConfidenceLevel){StatusChecksAreRequired} {
+		result, message, confidence := step(p)
+		if result != gemara.Passed || confidence != gemara.Undetermined {
+			t.Errorf("null-parent compatibility changed: %s/%s %q", result, confidence, message)
+		}
+	}
+	if result, message, confidence := HasOneOrMoreStatusChecks(p); result != gemara.Failed || confidence != gemara.Undetermined {
+		t.Errorf("QA-06.01 null-parent compatibility changed: %s/%s %q", result, confidence, message)
 	}
 }
