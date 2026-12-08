@@ -64,7 +64,7 @@ func HasUserGuides(payload data.Payload) (result gemara.Result, message string, 
 	}
 	client, err := newAIClientFromConfig(*payload.Config)
 	if err != nil {
-		return reusable_steps.AIFallback(payload, "OSPS-DO-01.01", fallbackMessage, "AI client construction failed", err)
+		return reusable_steps.AIFallback(payload, "user guides check", fallbackMessage, "AI client construction failed", err)
 	}
 	if client == nil {
 		// AI is not configured; leave the documentation for manual review.
@@ -73,14 +73,14 @@ func HasUserGuides(payload data.Payload) (result gemara.Result, message string, 
 
 	material, sources, err := userGuidesEvidence(files, docsErr == nil)
 	if err != nil {
-		return reusable_steps.AIFallback(payload, "OSPS-DO-01.01", fallbackMessage, "unable to assemble documentation evidence", err)
+		return reusable_steps.AIFallback(payload, "user guides check", fallbackMessage, "unable to assemble documentation evidence", err)
 	}
 	response, aiEvidence, err := reusable_steps.RunAIAssessment(client, "user-guides", material)
 	if err != nil {
-		return reusable_steps.AIFallback(payload, "OSPS-DO-01.01", fallbackMessage, "AI assessment failed", err)
+		return reusable_steps.AIFallback(payload, "user guides check", fallbackMessage, "AI assessment failed", err)
 	}
 	if err := reusable_steps.ValidateAIResponse(response); err != nil {
-		return reusable_steps.AIFallback(payload, "OSPS-DO-01.01", fallbackMessage, "AI response did not conform to the expected verdict schema", err)
+		return reusable_steps.AIFallback(payload, "user guides check", fallbackMessage, "AI response did not conform to the expected verdict schema", err)
 	}
 
 	aiEvidence.Description = fmt.Sprintf("AI Assisted Review of %s", strings.Join(sources, ", "))
