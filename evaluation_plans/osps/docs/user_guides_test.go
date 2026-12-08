@@ -155,6 +155,19 @@ func TestHasUserGuides(t *testing.T) {
 		})
 	}
 
+	t.Run("AI fail over an incomplete collection needs review", func(t *testing.T) {
+		stubUserGuidesAI(t, &userGuidesAIClient{verdict: `{"result":"fail","confidence":"medium","message":"No usage documentation","explanation":"e","citations":[]}`}, nil)
+		payload := userGuidesPayload(docFile("README.md", readmeWithUsage), &github.RepositoryContent{
+			Type: github.Ptr("file"), Name: github.Ptr("USAGE.md"), Path: github.Ptr("USAGE.md"),
+			Content: github.Ptr("x"), Encoding: github.Ptr("none"),
+		})
+
+		result, message, confidence := HasUserGuides(payload)
+		assert.Equal(t, gemara.NeedsReview, result)
+		assert.Equal(t, gemara.Low, confidence)
+		assert.Contains(t, message, "not all documentation could be supplied")
+	})
+
 	for _, test := range []struct {
 		name      string
 		client    sdkai.Client

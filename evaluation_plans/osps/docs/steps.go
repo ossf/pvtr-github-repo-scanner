@@ -34,8 +34,9 @@ func HasSupportDocs(payload data.Payload) (result gemara.Result, message string,
 // its basic functionality for users. A Security Insights detailed-guide
 // declaration passes outright. Otherwise the repository's conventional
 // documentation is graded by AI when configured, or left for manual review;
-// only an observed absence of any documentation fails, and documentation that
-// could not be read is never reported as a violation.
+// it fails only on an observed absence of documentation or an AI fail over a
+// complete collection, so documentation that could not be read is never
+// reported as a violation.
 func HasUserGuides(payload data.Payload) (result gemara.Result, message string, confidence gemara.ConfidenceLevel) {
 	released, observable := reusable_steps.HasPublishedRelease(payload)
 	if !observable {
@@ -84,6 +85,10 @@ func HasUserGuides(payload data.Payload) (result gemara.Result, message string, 
 
 	aiEvidence.Description = fmt.Sprintf("AI Assisted Review of %s", strings.Join(sources, ", "))
 	payload.AddEvidence(aiEvidence)
+	// An unread or skipped file may hold the guide, so a fail needs every file supplied.
+	if response.GemaraResult() == gemara.Failed && (docsErr != nil || len(sources) < len(files)) {
+		return gemara.NeedsReview, response.Summary() + " (not all documentation could be supplied for review)", gemara.Low
+	}
 	return response.GemaraResult(), response.Summary(), response.GemaraConfidence()
 }
 
