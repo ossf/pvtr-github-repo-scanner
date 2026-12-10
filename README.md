@@ -28,6 +28,7 @@ To run the GitHub scanner locally, you will need the Privateer (`pvtr`) framewor
 
 1. Install pvtr using one of the methods described [here](https://github.com/privateerproj/pvtr/blob/main/README.md#step-2-choose-your-installation-method).
 2. Next, download the `pvtr-github-repo-scanner` plugin from the [releases](https://github.com/ossf/pvtr-github-repo-scanner/releases).
+   Or install it from grc.store with `pvtr install openssf/github-repo`. If you do, set `plugin: openssf/github-repo` in your config.
 
 The following command is an example where the `pvtr`, the `pvtr-github-repo-scanner`, and the `config.yaml` are in the same directory.
 ```sh

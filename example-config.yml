@@ -8,6 +8,7 @@ services:
   
   <service_name>: # unique name/id for the evaluation
     
+    # if you installed the plugin with `pvtr install openssf/github-repo`, use openssf/github-repo here
     plugin: github-repo # required while running via Privateer
     
     # The policy section may be set at the top level if assessing multiple services via privateer
