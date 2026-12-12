@@ -8,7 +8,7 @@ Many of the assessments depend upon the presence of a [Security Insights](https:
 
 The scanner bundles multiple versions of the OSPS Baseline catalog. Select one in your [Privateer config](https://privateerproj.com/getting-started/quickstart/) under `policy.catalogs`:
 
-- `osps-baseline` — always the latest bundled catalog (currently 2026-08). Use this to pick up new Baseline versions automatically.
+- `osps-baseline`: always the latest bundled catalog (currently 2026-08). Use this to pick up new Baseline versions automatically.
 - See the [catalog contract](./evaluation_plans/catalog_contract.go) to review the pinnable catalog versions.
 
 > [!NOTE]
