@@ -24,18 +24,32 @@ Level 2 and Level 3 requirements are undergoing current development and may be l
 
 ## Local Usage
 
-To run the GitHub scanner locally, you will need the Privateer (`pvtr`) framework and the GitHub repository scanner (`pvtr-github-repo-scanner`) plugin.
+To run the GitHub scanner locally, you will need the Privateer (`pvtr`) framework and the GitHub repository scanner plugin.
 
-1. Install pvtr using one of the methods described [here](https://github.com/privateerproj/pvtr/blob/main/README.md#step-2-choose-your-installation-method).
-2. Next, download the `pvtr-github-repo-scanner` plugin from the [releases](https://github.com/ossf/pvtr-github-repo-scanner/releases).
+1. Install pvtr using one of the [pvtr installation methods](https://github.com/privateerproj/pvtr/blob/main/README.md#step-2-choose-your-installation-method).
+2. Install the plugin from grc.store:
 
-The following command is an example where the `pvtr`, the `pvtr-github-repo-scanner`, and the `config.yaml` are in the same directory.
+   ```sh
+   pvtr install openssf/github-repo
+   ```
+
+3. Set `plugin: openssf/github-repo` in your config (see [example-config.yml](example-config.yml)), then run:
+
+   ```sh
+   pvtr run --config config.yml
+   ```
+
+### Using a downloaded or locally built binary
+
+pvtr only runs plugins it has installed, so placing the binary next to pvtr is not enough. To use a binary from the [releases](https://github.com/ossf/pvtr-github-repo-scanner/releases) page or your own build, install it with `--local` first:
+
 ```sh
-./pvtr run --binaries-path .
+pvtr install --local ./github-repo
 ```
-If the binaries and the config files are in different directories specify the complete path using `--binaries-path` and `--config` flags.
 
-You may have to adjust the plugin name in the config.yaml file to match them.
+pvtr registers it as `local/github-repo`, so set `plugin: local/github-repo` in your config.
+
+pvtr keeps installed plugins in `~/.privateer/bin` by default. To keep everything in one directory, pass `--binaries-path .` to both `pvtr install` and `pvtr run`.
 
 ## Docker Usage
 
