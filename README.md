@@ -49,7 +49,7 @@ pvtr install --local ./github-repo
 
 pvtr registers it as `local/github-repo`, so set `plugin: local/github-repo` in your config.
 
-pvtr keeps installed plugins in `~/.privateer/bin` by default. To keep everything in one directory, pass `--binaries-path .` to both `pvtr install` and `pvtr run`.
+pvtr keeps installed plugins in `~/.privateer/bin` by default, alongside a `plugins.json` manifest. To keep them in your local development environment, pass the same --binaries-path to both `pvtr install` and `pvtr run` (for example `-b .` within that directory).
 
 ## Docker Usage
 
