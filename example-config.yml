@@ -23,5 +23,5 @@ services:
     vars:
       owner: <github org or user name>
       repo: <github repo name>
-      token: <classic token with permissions repo + admin:org>
+      token: <read-only fine-grained token, see .github/CONTRIBUTING.md>
 
