@@ -18,9 +18,17 @@ You may also pull the code locally and run the local Dockerfile:
 4. Run the Docker Image: `make docker-run`
 5. Review the output in the directory you've specified in your config file
 
-## Required Token Scopes
+## Required Token Permissions
 
-![Token Scopes](token-scopes.png)
+Use a [fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token) scoped to the repository you scan, with read-only access:
+
+- **Metadata**: read (always included)
+- **Contents**: read
+- **Administration**: read (optional)
+
+Without Administration read, the checks for Actions workflow permissions, private vulnerability reporting and secret scanning settings return NeedsReview instead of a result. GitHub only grants that permission on repositories you administer.
+
+A classic token also works, with the `public_repo` scope for public repositories or `repo` for private ones. Both scopes grant write access to every repository you can reach, so prefer a fine-grained token.
 
 ## Code Submission
 
