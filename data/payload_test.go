@@ -253,7 +253,7 @@ func TestFetchGraphqlRepoTreeFallsBackToBatches(t *testing.T) {
 
 		binaries, err := checkTreeForBinaries(tree, &binaryChecker{logger: cfg.Logger})
 		require.NoError(t, err)
-		assert.ElementsMatch(t, []string{"tool", "deep"}, binaries)
+		assert.ElementsMatch(t, []string{"bin/tool", "bin/sub/deep"}, binaries)
 		assert.ElementsMatch(t, []string{"o-readme", "o-tool", "o-deep"}, *batched,
 			"every blob but acceptable binary formats is batched, at the same depth as the full query")
 	})

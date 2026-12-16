@@ -70,7 +70,7 @@ func TestCheckTreeForBinaries(t *testing.T) {
 				[]testEntry{{name: "README.md", isBinary: boolPtr(false)}},
 				[]testEntry{{name: "wrapper.jar", isBinary: boolPtr(true), mode: modeExecutable}},
 			),
-			expected: []string{"wrapper.jar"},
+			expected: []string{"subdir/wrapper.jar"},
 		},
 		{
 			name: "non-executable binary files not flagged",
@@ -1020,7 +1020,7 @@ func TestCheckTreeForUnreviewableBinaries(t *testing.T) {
 				[]testEntry{{name: "README.md", isBinary: boolPtr(false)}},
 				[]testEntry{{name: "wrapper.jar", isBinary: boolPtr(true), mode: modeNonExecutable}},
 			),
-			expected: []string{"wrapper.jar"},
+			expected: []string{"subdir/wrapper.jar"},
 		},
 		{
 			name: "level 3 nested unreviewable binary detected",
@@ -1029,7 +1029,15 @@ func TestCheckTreeForUnreviewableBinaries(t *testing.T) {
 				[]testEntry{},
 				[]testEntry{{name: "hidden.dll", isBinary: boolPtr(true), mode: modeNonExecutable}},
 			),
-			expected: []string{"hidden.dll"},
+			expected: []string{"subdir/deep/hidden.dll"},
+		},
+		{
+			name: "files with the same name in different folders are told apart by path",
+			tree: buildTreeWithNested(
+				[]testEntry{{name: "model.jar", isBinary: boolPtr(true), mode: modeNonExecutable}},
+				[]testEntry{{name: "model.jar", isBinary: boolPtr(true), mode: modeNonExecutable}},
+			),
+			expected: []string{"model.jar", "subdir/model.jar"},
 		},
 		{
 			name: "acceptable binary in nested subtree not flagged",
