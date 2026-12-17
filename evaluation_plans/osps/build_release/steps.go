@@ -466,33 +466,40 @@ func pullVariablesFromScript(script string) []string {
 
 func ReleaseHasUniqueIdentifier(payload data.Payload) (result gemara.Result, message string, confidence gemara.ConfidenceLevel) {
 	// With no releases there are no identifiers to check; report NotApplicable
-	// rather than passing vacuously ("all releases have a unique name").
+	// rather than passing vacuously ("all releases have a unique tag").
 	if len(payload.Releases) == 0 {
 		return gemara.NotApplicable, "No releases found; release-identifier requirement does not apply", confidence
 	}
 
-	var noNameCount int
-	var sameNameFound []string
-	var releaseNames = make(map[string]int)
+	var noIdentifierCount int
+	var sameIdentifierFound []string
+	var releaseIdentifiers = make(map[string]int)
 
 	for _, release := range payload.Releases {
-		if release.Name == "" {
-			noNameCount++
-		} else if _, ok := releaseNames[release.Name]; ok {
-			sameNameFound = append(sameNameFound, release.Name)
+		// The tag is the version identifier. The release title is optional
+		// and GitHub shows the tag when it is empty, so only use the title
+		// when there is no tag.
+		identifier := strings.TrimSpace(release.TagName)
+		if identifier == "" {
+			identifier = strings.TrimSpace(release.Name)
+		}
+		if identifier == "" {
+			noIdentifierCount++
+		} else if _, ok := releaseIdentifiers[identifier]; ok {
+			sameIdentifierFound = append(sameIdentifierFound, identifier)
 		} else {
-			releaseNames[release.Name] = release.Id
+			releaseIdentifiers[identifier] = release.Id
 		}
 	}
-	if noNameCount > 0 || len(sameNameFound) > 0 {
-		sameNames := strings.Join(sameNameFound, ", ")
-		message := []string{fmt.Sprintf("Found %v releases with no name", noNameCount)}
-		if len(sameNameFound) > 0 {
-			message = append(message, fmt.Sprintf("Found %v releases with the same name: %v", len(sameNameFound), sameNames))
+	if noIdentifierCount > 0 || len(sameIdentifierFound) > 0 {
+		sameIdentifiers := strings.Join(sameIdentifierFound, ", ")
+		message := []string{fmt.Sprintf("Found %v releases with no tag or name", noIdentifierCount)}
+		if len(sameIdentifierFound) > 0 {
+			message = append(message, fmt.Sprintf("Found %v releases with the same tag: %v", len(sameIdentifierFound), sameIdentifiers))
 		}
 		return gemara.Failed, strings.Join(message, ". "), confidence
 	}
-	return gemara.Passed, "All releases found have a unique name", confidence
+	return gemara.Passed, "All releases found have a unique tag", confidence
 }
 
 // releaseAssetCompanionSuffixes identify companion files the shared
