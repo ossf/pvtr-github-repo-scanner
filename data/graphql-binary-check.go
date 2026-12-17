@@ -288,7 +288,7 @@ func walkTree(tree *GraphqlRepoTree, fn blobCheckFn) (flagged []string, err erro
 				return nil, err
 			}
 			if ok {
-				flagged = append(flagged, entry.Name)
+				flagged = append(flagged, entry.Path)
 			}
 		}
 		if entry.Type == "tree" && entry.Object != nil {
@@ -299,7 +299,7 @@ func walkTree(tree *GraphqlRepoTree, fn blobCheckFn) (flagged []string, err erro
 						return nil, err
 					}
 					if ok {
-						flagged = append(flagged, subEntry.Name)
+						flagged = append(flagged, subEntry.Path)
 					}
 				}
 				if subEntry.Type == "tree" && subEntry.Object != nil {
@@ -310,7 +310,7 @@ func walkTree(tree *GraphqlRepoTree, fn blobCheckFn) (flagged []string, err erro
 								return nil, err
 							}
 							if ok {
-								flagged = append(flagged, subSubEntry.Name)
+								flagged = append(flagged, subSubEntry.Path)
 							}
 						}
 						// TODO: The current GraphQL call stops after 3 levels of depth.
