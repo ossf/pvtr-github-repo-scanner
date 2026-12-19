@@ -2066,17 +2066,23 @@ func TestEvaluateCollaboratorInputSanitization(t *testing.T) {
 	}
 }
 
-// A Payload with no repository data configured returns NotApplicable today,
-// using GetWorkflowFiles' own error as the message. This is inherited from
-// the same retrieval path used by every sibling step (BR-01.01, BR-01.03):
-// none of them distinguish "we could not check" from "this genuinely does
-// not apply" on a retrieval failure. Whether that should instead be
-// NeedsReview is a question shared by all of them and is better addressed as
-// a repo-wide follow-up than diverged on here.
-func TestCicdSanitizesCollaboratorInputNoWorkflows(t *testing.T) {
-	result, message, _ := CicdSanitizesCollaboratorInput(data.Payload{})
-	assert.Equal(t, gemara.NotApplicable, result)
-	assert.Contains(t, message, "missing required repository data")
+// A failed workflow lookup means the workflows were never inspected, so each
+// step that reads them reports NeedsReview rather than NotApplicable. An empty
+// Payload makes GetWorkflowFiles return an error.
+func TestWorkflowStepsNeedReviewWhenWorkflowsUnavailable(t *testing.T) {
+	steps := map[string]func(data.Payload) (gemara.Result, string, gemara.ConfidenceLevel){
+		"BR-01.01": CicdSanitizedInputParameters,
+		"BR-01.03": CicdUntrustedCodeIsolation,
+		"BR-01.04": CicdSanitizesCollaboratorInput,
+	}
+	for name, step := range steps {
+		t.Run(name, func(t *testing.T) {
+			result, message, _ := step(data.Payload{})
+			assert.Equal(t, gemara.NeedsReview, result)
+			assert.Contains(t, message, "could not be retrieved")
+			assert.Contains(t, message, "missing required repository data")
+		})
+	}
 }
 
 // latestReleasePayload builds a payload whose GraphQL latest release carries

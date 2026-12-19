@@ -74,18 +74,25 @@ var (
 	shellCommentPattern = regexp.MustCompile(`(^|\s)#.*$`)
 )
 
+// workflowsUnavailableMessage explains a NeedsReview verdict for a step that
+// could not retrieve the workflow files. A failed lookup is not evidence that
+// the repository has no workflows, so it must not be reported as NotApplicable.
+// The wording matches the AC-04.02 step, which handles the same error.
+func workflowsUnavailableMessage(err error) string {
+	return fmt.Sprintf("Workflow files could not be retrieved; manual review required: %v", err)
+}
+
 // checkAllWorkflows fetches the repository's workflow files and evaluates each
 // one with checkWorkflow. passMessage is returned when all files pass.
 func checkAllWorkflows(payload data.Payload, checkWorkflow func(*actionlint.Workflow) (bool, string), passMessage string) (gemara.Result, string, gemara.ConfidenceLevel) {
 	var confidence gemara.ConfidenceLevel
 
 	workflows, err := payload.GetWorkflowFiles()
+	if err != nil {
+		return gemara.NeedsReview, workflowsUnavailableMessage(err), gemara.Low
+	}
 	if len(workflows) == 0 {
-		message := "No workflows found in .github/workflows directory"
-		if err != nil {
-			message = err.Error()
-		}
-		return gemara.NotApplicable, message, confidence
+		return gemara.NotApplicable, "No workflows found in .github/workflows directory", confidence
 	}
 
 	return evaluateWorkflows(workflows, checkWorkflow, passMessage)
@@ -156,10 +163,10 @@ func CicdUntrustedCodeIsolation(payload data.Payload) (gemara.Result, string, ge
 	var confidence gemara.ConfidenceLevel
 
 	workflows, err := payload.GetWorkflowFiles()
+	if err != nil {
+		return gemara.NeedsReview, workflowsUnavailableMessage(err), gemara.Low
+	}
 	if len(workflows) == 0 {
-		if err != nil {
-			return gemara.NotApplicable, err.Error(), confidence
-		}
 		return gemara.NotApplicable, "No workflows found in .github/workflows directory", confidence
 	}
 
@@ -1103,12 +1110,11 @@ func CicdSanitizesCollaboratorInput(payload data.Payload) (gemara.Result, string
 	var confidence gemara.ConfidenceLevel
 
 	workflows, err := payload.GetWorkflowFiles()
+	if err != nil {
+		return gemara.NeedsReview, workflowsUnavailableMessage(err), gemara.Low
+	}
 	if len(workflows) == 0 {
-		message := "No workflows found in .github/workflows directory"
-		if err != nil {
-			message = err.Error()
-		}
-		return gemara.NotApplicable, message, confidence
+		return gemara.NotApplicable, "No workflows found in .github/workflows directory", confidence
 	}
 
 	result, message := evaluateCollaboratorInputSanitization(workflows)
