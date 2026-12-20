@@ -42,7 +42,7 @@ jobs:
       # ci_publishers trusted publisher for the openssf namespace.
       id-token: write
     env:
-      PVTR_VERSION: v0.24.0 # module path is github.com/privateerproj/pvtr from v0.24.0 on
+      PVTR_VERSION: v0.27.0
       PVTR_HUB_URL: ${{ inputs.hub-url }}
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
