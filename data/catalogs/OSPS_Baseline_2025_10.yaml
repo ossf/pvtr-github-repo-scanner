@@ -1,5 +1,5 @@
 # IMPORTANT
-# This file's applicability-categories have been modified from the source
+# This file's applicability-groups have been modified from the source
 # in order to normalize functionality with later catalogs beginning v2026.08.26.
 # Normalization is handled by /data/catalog_contract.go
 metadata:
@@ -15,7 +15,7 @@ metadata:
     name: OSPS Baseline Authors
     type: Human
 
-  applicability-categories: #TODO: Update all applicability levels to use these IDs in a follow-up PR
+  applicability-groups:
     - id: maturity-1 # original source: "Maturity Level 1"
       title: Maturity Level 1
       description: for any code or non-code project with any number of maintainers or users
