@@ -341,8 +341,8 @@ github.com/pkg/browser v0.0.0-20240102092130-5ac0b6a4141c/go.mod h1:7rwL4CYBLnjL
 github.com/pkg/errors v0.9.1 h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=
 github.com/pkg/errors v0.9.1/go.mod h1:bwawxfHBFNV+L2hUp1rHADufV3IMtnDRdf1r5NINEl0=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
-github.com/privateerproj/privateer-sdk v1.38.3 h1:cATrSd9m9ZLczaNppinapXEBwse+LqAgprtTtDrAHes=
-github.com/privateerproj/privateer-sdk v1.38.3/go.mod h1:Acx7iqnxRtimnagVZVw/QkQY+TYfvylzI7W7T+0f4SQ=
+github.com/privateerproj/privateer-sdk v1.38.4 h1:kXPODpwSaI+M/3tfMp+lH5U+8p2QJh/RKr3D1+TgUW0=
+github.com/privateerproj/privateer-sdk v1.38.4/go.mod h1:dcKAHkAC/HJsjUzSUOmS3c5Mbsm/qVb94pz8DGH1CGc=
 github.com/revanite-io/grc-store-protocol v0.28.1 h1:qgQCQQIXbAyOh1A0SLrhBrDEpYDZmguPKRdKbV81J1w=
 github.com/revanite-io/grc-store-protocol v0.28.1/go.mod h1:lsuyx03NQdd71b9FiXa8Auvz6Go8Mzde3gsOGUGJd9g=
 github.com/rhysd/actionlint v1.7.12 h1:vQ4GeJN86C0QH+gTUQcs8McmK62OLT3kmakPMtEWYnY=
