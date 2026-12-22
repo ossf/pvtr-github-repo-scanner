@@ -1258,6 +1258,26 @@ func TestReleaseHasUniqueIdentifier(t *testing.T) {
 			payload:        relPayload(data.ReleaseData{Id: 1, Name: "v1.0.0"}, data.ReleaseData{Id: 2, Name: "v1.0.0"}),
 			expectedResult: gemara.Failed,
 		},
+		{
+			name:           "releases with a tag but no title pass",
+			payload:        relPayload(data.ReleaseData{Id: 1, TagName: "3.1.2"}, data.ReleaseData{Id: 2, TagName: "3.1.3"}),
+			expectedResult: gemara.Passed,
+		},
+		{
+			name:           "same title on different tags passes",
+			payload:        relPayload(data.ReleaseData{Id: 1, TagName: "v1.0.0", Name: "Bug fixes"}, data.ReleaseData{Id: 2, TagName: "v1.0.1", Name: "Bug fixes"}),
+			expectedResult: gemara.Passed,
+		},
+		{
+			name:           "duplicate tags fail",
+			payload:        relPayload(data.ReleaseData{Id: 1, TagName: "v1.0.0"}, data.ReleaseData{Id: 2, TagName: "v1.0.0"}),
+			expectedResult: gemara.Failed,
+		},
+		{
+			name:           "a release with no tag and no title fails",
+			payload:        relPayload(data.ReleaseData{Id: 1, TagName: "v1.0.0"}, data.ReleaseData{Id: 2}),
+			expectedResult: gemara.Failed,
+		},
 	}
 
 	for _, tc := range testCases {
