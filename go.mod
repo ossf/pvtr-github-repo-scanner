@@ -3,7 +3,7 @@ module github.com/ossf/pvtr-github-repo-scanner
 go 1.27.5
 
 require (
-	github.com/gabriel-vasile/mimetype v1.4.16
+	github.com/gabriel-vasile/mimetype v1.4.17
 	github.com/gemaraproj/go-gemara v0.13.0
 	github.com/goccy/go-yaml v1.19.2
 	github.com/gomarkdown/markdown v0.0.0-20261220192338-9821ae84f0d4
