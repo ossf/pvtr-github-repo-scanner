@@ -8,6 +8,10 @@ services:
   
   <service_name>: # unique name/id for the evaluation
     
+    # match the name pvtr installed the plugin under:
+    #   openssf/github-repo  after `pvtr install openssf/github-repo`
+    #   local/github-repo    after `pvtr install --local ./github-repo`
+    #   github-repo          when using the Docker image
     plugin: github-repo # required while running via Privateer
     
     # The policy section may be set at the top level if assessing multiple services via privateer
