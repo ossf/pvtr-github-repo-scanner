@@ -2,7 +2,7 @@ FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c60
 RUN apk add --no-cache wget tar unzip
 
 WORKDIR /app
-ARG VERSION=0.28.0
+ARG VERSION=0.29.0
 ARG PLATFORM=Linux_x86_64  # Change this based on your target system
 
 RUN wget https://github.com/privateerproj/pvtr/releases/download/v${VERSION}/pvtr_${PLATFORM}.tar.gz
