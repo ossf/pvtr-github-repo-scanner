@@ -5,15 +5,22 @@ on:
     - cron: '0 0 * * 1' # Weekly on Monday, matching Dependabot cadence
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   update-version:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # Push the bump branch through the API so GitHub signs the commit
+      pull-requests: write # Open the bump pull request
     steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Get latest privateer release
         id: latest
@@ -29,7 +36,8 @@ jobs:
           CURRENT=$(grep -oP 'ARG VERSION=\K\S+' Dockerfile)
           echo "version=$CURRENT" >> "$GITHUB_OUTPUT"
 
-      - name: Open PR if version changed
+      - name: Bump Dockerfile if version changed and no PR is open
+        id: bump
         if: steps.latest.outputs.version != steps.current.outputs.version
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -44,24 +52,28 @@ jobs:
           existing=$(gh pr list --head "$BRANCH" --json number --jq 'length')
           if [[ "$existing" -gt 0 ]]; then
             echo "PR already open for $BRANCH, skipping"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$BRANCH"
           sed -i "s/ARG VERSION=${OLD_VERSION}/ARG VERSION=${NEW_VERSION}/" Dockerfile
-          git add Dockerfile
-          git commit -m "chore(deps): bump privateer from ${OLD_VERSION} to ${NEW_VERSION}"
-          git push --force origin "$BRANCH"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
 
-          cat > pr-body.txt <<'EOF'
-          Automated update of `ARG VERSION` in Dockerfile.
+      # sign-commits makes the action create the commit through the GitHub API,
+      # so GitHub signs it and it shows as Verified.
+      - name: Open PR
+        if: steps.bump.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8.1.5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: ${{ steps.bump.outputs.branch }}
+          add-paths: Dockerfile
+          commit-message: "chore(deps): bump privateer from ${{ steps.current.outputs.version }} to ${{ steps.latest.outputs.version }}"
+          sign-commits: true
+          title: "chore(deps): bump privateer from ${{ steps.current.outputs.version }} to ${{ steps.latest.outputs.version }}"
+          body: |
+            Automated update of `ARG VERSION` in Dockerfile.
 
-          Dependabot does not support `ARG`-based version pins; this workflow covers that gap.
-          EOF
-
-          gh pr create \
-            --title "chore(deps): bump privateer from ${OLD_VERSION} to ${NEW_VERSION}" \
-            --body-file pr-body.txt \
-            --label "dependencies"
+            Dependabot does not support `ARG`-based version pins; this workflow covers that gap.
+          labels: dependencies
