@@ -316,6 +316,21 @@ jobs:
 			want: gemara.Passed,
 		},
 		{
+			name: "a gate whose job env only mentions the word needs cannot fail",
+			gate: "    runs-on: ubuntu-latest\n    env:\n      NOTE: this job needs nothing\n    steps:\n      - run: echo ok\n",
+			want: gemara.Failed,
+		},
+		{
+			name: "a gate whose env reads needs but never uses it cannot fail",
+			gate: "    runs-on: ubuntu-latest\n    env:\n      R: ${{ needs.lint.result }}\n    steps:\n      - run: echo ok\n",
+			want: gemara.Failed,
+		},
+		{
+			name: "a gate whose script only says the word needs cannot fail",
+			gate: "    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"this needs nothing\"\n",
+			want: gemara.Failed,
+		},
+		{
 			name: "a gate whose env does not read needs cannot fail",
 			gate: "    runs-on: ubuntu-latest\n    env:\n      MODE: strict\n    steps:\n      - env:\n          LEVEL: high\n        run: echo \"$MODE $LEVEL\"\n",
 			want: gemara.Failed,

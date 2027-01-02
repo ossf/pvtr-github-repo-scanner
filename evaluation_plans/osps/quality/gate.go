@@ -1,6 +1,7 @@
 package quality
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/ossf/pvtr-github-repo-scanner/data"
@@ -241,48 +242,117 @@ func jobProducesCheck(job *actionlint.Job, checkName string) bool {
 	return checkName == name
 }
 
+// needsRef matches a read of the `needs` context in a GitHub Actions
+// expression: `needs.lint.result`, `needs['lint']`, `toJSON(needs)`.
+// The bare word in prose, such as "this job needs nothing", does not match.
+var needsRef = regexp.MustCompile(`\bneeds\s*(?:\.|\[|\)|,)`)
+
+// exprBlock matches one `${{ ... }}` expression.
+var exprBlock = regexp.MustCompile(`\$\{\{(.*?)\}\}`)
+
+// readsNeeds reports whether the text reads the `needs` context. An `if:`
+// value is an expression on its own; everything else only counts inside
+// `${{ }}`.
+func readsNeeds(s *actionlint.String, bareExpression bool) bool {
+	if s == nil {
+		return false
+	}
+	if bareExpression && needsRef.MatchString(s.Value) {
+		return true
+	}
+	for _, m := range exprBlock.FindAllStringSubmatch(s.Value, -1) {
+		if needsRef.MatchString(m[1]) {
+			return true
+		}
+	}
+	return false
+}
+
+// mentions reports whether the text refers to the environment variable name
+// ($NAME, ${NAME}, env.NAME, %NAME%, $env:NAME).
+func mentions(s *actionlint.String, name string) bool {
+	if s == nil || name == "" {
+		return false
+	}
+	return regexp.MustCompile(`(^|[^A-Za-z0-9_])` + regexp.QuoteMeta(name) + `($|[^A-Za-z0-9_])`).MatchString(s.Value)
+}
+
 // failsOnNeeds reports whether the job can go red because of its dependencies:
 // it must not ignore errors, and a step must read the `needs` context, either
-// directly or through an `env` value of the step or the job. A step that reads
-// `needs` only in its condition still passes the check, so this is a heuristic
-// that rejects the clear cases such as a gate that only echoes.
+// directly or through an `env` variable that the same step, or any step for a
+// job-level variable, actually uses. A step that reads `needs` only in its
+// condition still passes the check, so this is a heuristic that rejects the
+// clear cases such as a gate that only echoes or that sets a needs variable
+// it never reads.
 func failsOnNeeds(job *actionlint.Job) bool {
 	if job.ContinueOnError != nil && (job.ContinueOnError.Expression != nil || job.ContinueOnError.Value) {
 		return false
 	}
-	reads := func(s *actionlint.String) bool { return s != nil && strings.Contains(s.Value, "needs") }
-	readsEnv := func(env *actionlint.Env) bool {
+	// needsEnvNames returns the names of env variables whose value reads
+	// needs. dynamic is true when the whole env is one expression that does.
+	needsEnvNames := func(env *actionlint.Env) (names []string, dynamic bool) {
 		if env == nil {
-			return false
+			return nil, false
 		}
-		if reads(env.Expression) {
-			return true
+		if readsNeeds(env.Expression, false) {
+			return nil, true
 		}
 		for _, v := range env.Vars {
-			if v != nil && reads(v.Value) {
-				return true
+			if v != nil && v.Name != nil && readsNeeds(v.Value, false) {
+				names = append(names, v.Name.Value)
+			}
+		}
+		return names, false
+	}
+	// stepTexts are the places in a step where an env variable can be used.
+	stepTexts := func(step *actionlint.Step) []*actionlint.String {
+		texts := []*actionlint.String{step.If}
+		switch exec := step.Exec.(type) {
+		case *actionlint.ExecRun:
+			texts = append(texts, exec.Run)
+		case *actionlint.ExecAction:
+			for _, input := range exec.Inputs {
+				if input != nil {
+					texts = append(texts, input.Value)
+				}
+			}
+		}
+		return texts
+	}
+	usedIn := func(names []string, step *actionlint.Step) bool {
+		for _, text := range stepTexts(step) {
+			for _, name := range names {
+				if mentions(text, name) {
+					return true
+				}
 			}
 		}
 		return false
 	}
-	if readsEnv(job.Env) {
+
+	jobNames, jobDynamic := needsEnvNames(job.Env)
+	if jobDynamic {
 		return true
 	}
 	for _, step := range job.Steps {
 		if step == nil {
 			continue
 		}
-		if reads(step.If) || readsEnv(step.Env) {
+		if readsNeeds(step.If, true) {
+			return true
+		}
+		stepNames, stepDynamic := needsEnvNames(step.Env)
+		if stepDynamic || usedIn(stepNames, step) || usedIn(jobNames, step) {
 			return true
 		}
 		switch exec := step.Exec.(type) {
 		case *actionlint.ExecRun:
-			if reads(exec.Run) {
+			if readsNeeds(exec.Run, false) {
 				return true
 			}
 		case *actionlint.ExecAction:
 			for _, input := range exec.Inputs {
-				if input != nil && reads(input.Value) {
+				if input != nil && readsNeeds(input.Value, false) {
 					return true
 				}
 			}
