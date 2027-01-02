@@ -1234,9 +1234,10 @@ func TestReleaseHasUniqueIdentifier(t *testing.T) {
 		return data.Payload{RestData: &data.RestData{Releases: releases}}
 	}
 	testCases := []struct {
-		name           string
-		payload        data.Payload
-		expectedResult gemara.Result
+		name            string
+		payload         data.Payload
+		expectedResult  gemara.Result
+		expectedMessage string
 	}{
 		{
 			name:           "no releases is not applicable",
@@ -1269,21 +1270,32 @@ func TestReleaseHasUniqueIdentifier(t *testing.T) {
 			expectedResult: gemara.Passed,
 		},
 		{
-			name:           "duplicate tags fail",
-			payload:        relPayload(data.ReleaseData{Id: 1, TagName: "v1.0.0"}, data.ReleaseData{Id: 2, TagName: "v1.0.0"}),
-			expectedResult: gemara.Failed,
+			name:            "duplicate tags fail",
+			payload:         relPayload(data.ReleaseData{Id: 1, TagName: "v1.0.0"}, data.ReleaseData{Id: 2, TagName: "v1.0.0"}),
+			expectedResult:  gemara.Failed,
+			expectedMessage: "Found 1 releases with the same tag: v1.0.0",
 		},
 		{
-			name:           "a release with no tag and no title fails",
-			payload:        relPayload(data.ReleaseData{Id: 1, TagName: "v1.0.0"}, data.ReleaseData{Id: 2}),
-			expectedResult: gemara.Failed,
+			name:            "a release with no tag and no title fails",
+			payload:         relPayload(data.ReleaseData{Id: 1, TagName: "v1.0.0"}, data.ReleaseData{Id: 2}),
+			expectedResult:  gemara.Failed,
+			expectedMessage: "Found 1 releases with no tag or name",
+		},
+		{
+			name:            "duplicate tags and a release with no tag are both reported",
+			payload:         relPayload(data.ReleaseData{Id: 1, TagName: "v1.0.0"}, data.ReleaseData{Id: 2, TagName: "v1.0.0"}, data.ReleaseData{Id: 3}),
+			expectedResult:  gemara.Failed,
+			expectedMessage: "Found 1 releases with no tag or name. Found 1 releases with the same tag: v1.0.0",
 		},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			result, _, _ := ReleaseHasUniqueIdentifier(tc.payload)
+			result, message, _ := ReleaseHasUniqueIdentifier(tc.payload)
 			assert.Equal(t, tc.expectedResult, result)
+			if tc.expectedMessage != "" {
+				assert.Equal(t, tc.expectedMessage, message)
+			}
 		})
 	}
 }

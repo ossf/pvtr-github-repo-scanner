@@ -493,7 +493,10 @@ func ReleaseHasUniqueIdentifier(payload data.Payload) (result gemara.Result, mes
 	}
 	if noIdentifierCount > 0 || len(sameIdentifierFound) > 0 {
 		sameIdentifiers := strings.Join(sameIdentifierFound, ", ")
-		message := []string{fmt.Sprintf("Found %v releases with no tag or name", noIdentifierCount)}
+		var message []string
+		if noIdentifierCount > 0 {
+			message = append(message, fmt.Sprintf("Found %v releases with no tag or name", noIdentifierCount))
+		}
 		if len(sameIdentifierFound) > 0 {
 			message = append(message, fmt.Sprintf("Found %v releases with the same tag: %v", len(sameIdentifierFound), sameIdentifiers))
 		}
