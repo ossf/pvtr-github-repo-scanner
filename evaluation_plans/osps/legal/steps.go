@@ -293,6 +293,7 @@ func GoodLicense(payload data.Payload) (result gemara.Result, message string, co
 
 	spdx_ids := append(splitSpdxExpression(apiInfo), splitSpdxExpression(siInfo)...)
 	badLicenses := []string{}
+	unlistedIDs := []string{}
 	deprecatedApproved := []string{}
 	usableIDs := []string{}
 	for _, spdx_id := range spdx_ids {
@@ -315,7 +316,7 @@ func GoodLicense(payload data.Payload) (result gemara.Result, message string, co
 			}
 		}
 		if !validId {
-			badLicenses = append(badLicenses, spdx_id)
+			unlistedIDs = append(unlistedIDs, spdx_id)
 		}
 	}
 
@@ -333,11 +334,19 @@ func GoodLicense(payload data.Payload) (result gemara.Result, message string, co
 	if payload.Config.Logger != nil {
 		payload.Config.Logger.Trace(fmt.Sprintf("Requested licenses: %s", approvedLicenses))
 		payload.Config.Logger.Trace(fmt.Sprintf("Non-approved licenses: %s", badLicenses))
+		payload.Config.Logger.Trace(fmt.Sprintf("Identifiers not on the SPDX License List: %s", unlistedIDs))
 		payload.Config.Logger.Trace(fmt.Sprintf("Deprecated-but-approved licenses: %s", deprecatedApproved))
 	}
 
+	failures := []string{}
+	if len(unlistedIDs) > 0 {
+		failures = append(failures, fmt.Sprintf("These identifiers are not on the SPDX License List: %s. Use the listed SPDX identifier if the license has one", strings.Join(unlistedIDs, ", ")))
+	}
 	if len(badLicenses) > 0 {
-		return gemara.Failed, fmt.Sprintf("These licenses are not OSI or FSF approved: %s", strings.Join(badLicenses, ", ")), gemara.High
+		failures = append(failures, fmt.Sprintf("These licenses are not OSI or FSF approved: %s", strings.Join(badLicenses, ", ")))
+	}
+	if len(failures) > 0 {
+		return gemara.Failed, strings.Join(failures, "; "), gemara.High
 	}
 	if len(deprecatedApproved) > 0 {
 		return gemara.Passed, fmt.Sprintf("All licenses found are OSI or FSF approved. Note: the following SPDX IDs are deprecated and should be migrated to their -only/-or-later form: %s", strings.Join(deprecatedApproved, ", ")), gemara.High
