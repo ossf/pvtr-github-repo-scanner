@@ -599,7 +599,67 @@ func TestGoodLicense(t *testing.T) {
 			apiResponse:     []byte(`{"licenses":[{"licenseId":"MIT","isOsiApproved":true,"isFsfLibre":false}]}`),
 			apiError:        nil,
 			expectedResult:  gemara.Failed,
-			expectedMessage: "These licenses are not OSI or FSF approved: UnknownLicense",
+			expectedMessage: "These identifiers are not on the SPDX License List: UnknownLicense. Use the listed SPDX identifier if the license has one",
+		},
+		{
+			name: "Unlisted SPDX identifier reported separately from unapproved license",
+			payload: data.Payload{
+				GraphqlRepoData: func() *data.GraphqlRepoData {
+					repo := stubGraphqlRepo("")
+					repo.Repository.LicenseInfo.SpdxId = "MIT AND Community Specification License 1.0"
+					return repo
+				}(),
+				Config: &config.Config{},
+			},
+			apiResponse:     []byte(`{"licenses":[{"licenseId":"MIT","isOsiApproved":true,"isFsfLibre":false},{"licenseId":"BadLicense","isOsiApproved":false,"isFsfLibre":false}]}`),
+			apiError:        nil,
+			expectedResult:  gemara.Failed,
+			expectedMessage: "These identifiers are not on the SPDX License List: Community Specification License 1.0. Use the listed SPDX identifier if the license has one",
+		},
+		{
+			name: "LicenseRef custom identifier not on the SPDX License List",
+			payload: data.Payload{
+				GraphqlRepoData: func() *data.GraphqlRepoData {
+					repo := stubGraphqlRepo("")
+					repo.Repository.LicenseInfo.SpdxId = "LicenseRef-Acme"
+					return repo
+				}(),
+				Config: &config.Config{},
+			},
+			apiResponse:     []byte(`{"licenses":[{"licenseId":"MIT","isOsiApproved":true,"isFsfLibre":false}]}`),
+			apiError:        nil,
+			expectedResult:  gemara.Failed,
+			expectedMessage: "These identifiers are not on the SPDX License List: LicenseRef-Acme. Use the listed SPDX identifier if the license has one",
+		},
+		{
+			name: "Lowercase SPDX identifier does not match the list",
+			payload: data.Payload{
+				GraphqlRepoData: func() *data.GraphqlRepoData {
+					repo := stubGraphqlRepo("")
+					repo.Repository.LicenseInfo.SpdxId = "mit"
+					return repo
+				}(),
+				Config: &config.Config{},
+			},
+			apiResponse:     []byte(`{"licenses":[{"licenseId":"MIT","isOsiApproved":true,"isFsfLibre":false}]}`),
+			apiError:        nil,
+			expectedResult:  gemara.Failed,
+			expectedMessage: "These identifiers are not on the SPDX License List: mit. Use the listed SPDX identifier if the license has one",
+		},
+		{
+			name: "Mix of unlisted SPDX identifier and unapproved license",
+			payload: data.Payload{
+				GraphqlRepoData: func() *data.GraphqlRepoData {
+					repo := stubGraphqlRepo("")
+					repo.Repository.LicenseInfo.SpdxId = "BadLicense AND UnknownLicense"
+					return repo
+				}(),
+				Config: &config.Config{},
+			},
+			apiResponse:     []byte(`{"licenses":[{"licenseId":"BadLicense","isOsiApproved":false,"isFsfLibre":false},{"licenseId":"MIT","isOsiApproved":true,"isFsfLibre":false}]}`),
+			apiError:        nil,
+			expectedResult:  gemara.Failed,
+			expectedMessage: "These identifiers are not on the SPDX License List: UnknownLicense. Use the listed SPDX identifier if the license has one; These licenses are not OSI or FSF approved: BadLicense",
 		},
 		{
 			name: "Deprecated but OSI and FSF approved license (AGPL-3.0)",
